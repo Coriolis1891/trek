@@ -388,8 +388,7 @@ input[type=checkbox] { accent-color: var(--green); width: 18px; height: 18px; }
 .rec-btns .btn-pocket { flex: none; }
 .rebuilt { grid-column: 1 / -1; margin: 6px 0 0; }
 
-/* Application iPhone : le GPS continue écran verrouillé, le mode poche est inutile */
-.native .btn-pocket { display: none !important; }
+/* Application iPhone : le GPS continue écran verrouillé ; le mode poche reste utile contre les touchers involontaires */
 
 /* ---------- Sentiers à Pied : activité, étapes de trek, découvrir ---------- */
 .prio button small { font-size: 11px; font-weight: 500; opacity: .8; }

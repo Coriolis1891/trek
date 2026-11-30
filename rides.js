@@ -149,7 +149,7 @@ function renderRecBar() {
   $('#recDist').textContent = rec.dist < 1000 ? `${Math.round(rec.dist)} m` : fmtKm(rec.dist);
   $('#recTime').textContent = fmtClock(el);
   $('#recSpeed').textContent = fmtSpeed(rec.dist, rec.moving, el);
-  if (!$('#pocket').hidden) $('#pocketStats').textContent = `${$('#recDist').textContent} · ${fmtClock(el)}`;
+  if (!$('#pocket').hidden) $('#pocketStats').textContent = `${rec.paused ? '⏸ ' : ''}${$('#recDist').textContent} · ${fmtClock(el)}`;
   $('#recTitle').textContent = rec.paused ? 'En pause' : 'Enregistrement en cours';
   $('#recBar').classList.toggle('paused', rec.paused);
 }
@@ -171,7 +171,7 @@ async function recStart(kind, restore) {
     $('#btnRecord').title = 'Enregistrement en cours';
     try { rec.lock = await navigator.wakeLock?.request('screen'); } catch { /* */ }
     if (!isDesktop()) setSnap('peek');
-    toast(restore ? 'Enregistrement repris' : NATIVE ? 'C’est parti ! Vous pouvez verrouiller le téléphone et le mettre en poche.' : 'C’est parti ! Ne verrouillez pas le téléphone : pour le mettre en poche, touchez « 🔒 Poche ».', 6000);
+    toast(restore ? 'Enregistrement repris' : NATIVE ? 'C’est parti ! Touchez « 🔒 Poche » pour bloquer l’écran contre les touchers involontaires (ou verrouillez le téléphone : le GPS continue).' : 'C’est parti ! Ne verrouillez pas le téléphone : touchez « 🔒 Poche » pour bloquer l’écran sans couper le GPS.', 7000);
   }
   recPersist(); renderRecBar();
 }
@@ -215,13 +215,33 @@ addEventListener('visibilitychange', async () => {
   if (away >= 1 && !rec.paused && !NATIVE) toast(`⚠️ GPS coupé pendant ${Math.round(away)} min (écran verrouillé ou application quittée). Le passage manquant est reconstitué par les chemins. Utilisez « 🔒 Poche » plutôt que de verrouiller.`, 8000);
 });
 
-/* Mode « Poche » : écran noir (économise la batterie) qui ignore les touchers ; l'application reste
-   au premier plan, donc le GPS continue d'enregistrer. Appui long pour déverrouiller. */
+/* Mode « Poche » (🔒) : écran noir (économise la batterie) qui ignore les touchers ; l'application reste
+   au premier plan, donc le GPS continue d'enregistrer et rien ne peut arrêter le tracé par erreur
+   (téléphone en main, au bras ou en poche, gouttes de pluie…). Appui long de 1,5 s pour déverrouiller.
+   Le bouton « retour » d'Android est aussi bloqué tant que l'écran est verrouillé. */
 function pocketOn() {
-  $('#pocket').hidden = false; renderRecBar();
+  if (!$('#pocket').hidden) return;
+  $('#pocket').hidden = false;
+  $('#pocketMsg').innerHTML = (rec.on ? 'Enregistrement en cours.' : nav.on ? 'Guidage en cours.' : 'Écran verrouillé.')
+    + (NATIVE ? '<br>Écran bloqué : aucun toucher ne peut arrêter le tracé.' : '<br>Le GPS continue. Ne verrouillez pas le téléphone.');
+  renderRecBar();
+  try { history.pushState({ pocket: 1 }, ''); } catch { /* */ }
   if (navigator.wakeLock && !rec.lock && !nav.lock) navigator.wakeLock.request('screen').then((l) => { rec.lock = l; }, () => {});
 }
-function pocketOff() { $('#pocket').hidden = true; }
+function pocketOff() {
+  if ($('#pocket').hidden) return;
+  $('#pocket').hidden = true;
+  if (history.state?.pocket) history.back();
+}
+addEventListener('popstate', () => {
+  // Bouton ou geste « retour » pendant le verrouillage : on reste verrouillé
+  if (!$('#pocket').hidden) { try { history.pushState({ pocket: 1 }, ''); } catch { /* */ } buzz?.(40); }
+});
+// Fermeture ou rechargement de la page pendant un enregistrement (navigateur) : on demande confirmation
+addEventListener('beforeunload', (e) => {
+  if (!rec.on || NATIVE) return;
+  recPersist(); e.preventDefault(); e.returnValue = '';
+});
 (() => {
   const pk = $('#pocket'); let t = null;
   const stop = () => { clearTimeout(t); t = null; pk.classList.remove('holding'); };

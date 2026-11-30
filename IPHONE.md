@@ -41,4 +41,5 @@ Xcode s'ouvre sur le projet « App ». La première fois, il télécharge des co
 - Avec le compte gratuit, l'application **expire au bout de 7 jours** : rebranchez l'iPhone et appuyez sur ▶ pour la réinstaller (vos parcours sont conservés).
 - Position : au premier enregistrement, autorisez la localisation. Pour l'enregistrement poche verrouillée, choisissez **« Toujours »** si iOS le propose
   (ou Réglages → Sentiers à Pied → Position → Toujours).
+- **🔒 Poche** : pendant un enregistrement ou un guidage, ce bouton bloque l'écran (écran noir, aucun toucher pris en compte) pour ne pas arrêter le tracé par erreur ; appui long pour déverrouiller. Vous pouvez aussi simplement verrouiller l'iPhone : le GPS continue.
 - Pour récupérer une mise à jour du code : dans le Terminal, `cd ~/Desktop/trek`, puis `git pull`, puis `npm run ios`, puis ▶.

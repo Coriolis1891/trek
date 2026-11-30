@@ -24,6 +24,7 @@ Application mobile (web installable, « PWA », et application iPhone) pour pré
 - **👥 Publier** un de vos parcours pour la communauté (voir ci-dessous).
 - **Lieux utiles** (OpenStreetMap + Wikipédia) : 🚰 eau potable et sources, 🛖 refuges et abris, ⛺ campings et gîtes, ⛰️ sommets et cols, points de vue, patrimoine, pique-nique, toilettes, ravitaillement, gares et bus, pharmacies et défibrillateurs…
 - **Signalements** (⚠️) : passage exposé, arbre tombé, passage interdit ou privé (contourné par les calculs suivants), sentier effacé, éboulis, boue, patous et troupeaux… avec alerte vocale à l'approche.
+- **🔒 Verrouillage de l'écran (mode « Poche »)** pendant l'enregistrement et le guidage : écran noir qui ignore tous les touchers (téléphone en main, au bras, en poche, sous la pluie), le GPS continue et rien ne peut arrêter le tracé par erreur ; le bouton « retour » d'Android est bloqué ; appui long de 1,5 s pour déverrouiller. Sur le navigateur, une confirmation est demandée si on ferme la page pendant un enregistrement, et un enregistrement interrompu peut toujours être repris.
 - **Guidage virage par virage** (voix, vue 3D), **cartes hors ligne** (Plan IGN), **partage** par lien, **export/import GPX**, **enregistrement GPS** de vos sorties (allure en min/km pour la course) et **historique** automatique.
 
 Tout est stocké sur le téléphone (pas de compte, pas de serveur à vous). Seuls les parcours que vous choisissez de publier deviennent publics.
