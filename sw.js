@@ -1,5 +1,5 @@
 // Service worker : l'application et les cartes téléchargées fonctionnent sans réseau.
-const CACHE = 'sentiers-pied-v1';
+const CACHE = 'sentiers-pied-v2';
 const SHELL = [
   './', 'index.html', 'style.css', 'app.js', 'extras.js', 'rides.js', 'reports.js', 'discover.js', 'native.js', 'manifest.webmanifest', 'profiles/pied.brf',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',

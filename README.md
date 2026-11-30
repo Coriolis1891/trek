@@ -17,7 +17,8 @@ Application mobile (web installable, « PWA », et application iPhone) pour pré
 - **Trek sur plusieurs jours** : choisissez vos heures de marche par jour, le parcours est **découpé en étapes** (distance, durée, D+/D− par jour, ⛺ sur la carte) et « 🛖 Où dormir ? » cherche refuges, abris et campings le long du trajet.
 - **Difficulté** 🟢 Facile · 🔵 Moyen · 🔴 Difficile · ⚫ Très difficile : distance, dénivelé, km-effort, pente maximale, cotation SAC des sentiers, part balisée, bitume, routes fréquentées ; alerte si le parcours dépasse votre niveau.
 - **🌍 Découvrir** (zone visible de la carte) :
-  - 🚩 **Sentiers balisés connus** : itinéraires OpenStreetMap (GR, GR de Pays, PR, parcours de trail et sportifs), avec leur balisage ; calque « sentiers balisés » sur la carte ;
+  - 🚩 **Sentiers balisés connus** : itinéraires OpenStreetMap (GR, GR de Pays, PR, parcours de trail et sportifs, sentiers raquettes), avec leur balisage, **et itinéraires de randonnée officiels recensés par l'IGN** (plans départementaux de randonnée, parcs nationaux et régionaux, sentiers de découverte) ; calque « sentiers balisés » sur la carte ;
+  - ⭐ **Grands classiques** : catalogue de treks célèbres, en France et à l'étranger (GR 20, Tour du Mont-Blanc, GR 54, GR 10, GR 34, Compostelle GR 65 et Camino Francés, Stevenson, Sentier cathare, Tour du Mont Rose, Alta Via 1, West Highland Way, Laugavegur, Kungsleden…), chargés depuis OpenStreetMap et découpés automatiquement en étapes ;
   - 👥 **Communauté** : parcours publiés par les utilisateurs de l'application ;
   - 🛰️ **Traces GPS publiques** déposées sur OpenStreetMap par d'autres coureurs et randonneurs (les traces de vélo ou de voiture sont écartées d'après leur vitesse) ;
   - filtres par activité et par distance ; un tracé s'ouvre comme un parcours : profil altimétrique, difficulté, durée, guidage, GPX, enregistrement.
@@ -70,6 +71,7 @@ puis ouvrez http://localhost:8000
 | Calcul d'itinéraire | [BRouter](https://brouter.de) — profil `pied.brf` écrit pour la course, la randonnée et le trek |
 | Recherche d'adresse | [Géoplateforme IGN](https://geoservices.ign.fr/documentation/services/services-geoplateforme/geocodage) (France) + [Photon](https://photon.komoot.io) (monde) |
 | Sentiers balisés, points d'intérêt | [Overpass API](https://overpass-api.de) (OpenStreetMap, 4 serveurs essayés en cascade) + [Wikipédia](https://fr.wikipedia.org) |
+| Itinéraires de randonnée officiels | [IGN – BD TOPO « itinéraires autres »](https://geoservices.ign.fr/bdtopo) (service WFS de la Géoplateforme) |
 | Calque des sentiers balisés | [Waymarked Trails](https://hiking.waymarkedtrails.org) |
 | Traces GPS publiques | [API OpenStreetMap](https://wiki.openstreetmap.org/wiki/API_v0.6#Retrieving_GPS_points) (traces déposées publiquement par les contributeurs) |
 | Altitudes des tracés | [Altimétrie IGN](https://geoservices.ign.fr/documentation/services/services-geoplateforme/altimetrie) (France) + [Open-Meteo](https://open-meteo.com/en/docs/elevation-api) (monde) |
@@ -84,7 +86,7 @@ Chaque requête a un délai maximum et peut être annulée (bouton « Annuler »
 index.html            interface
 style.css             styles (mobile d'abord, panneau latéral sur grand écran)
 app.js                logique (carte, calcul, boucle, activité, difficulté, durée, étapes de trek, POI, sauvegarde, GPX)
-discover.js           découvrir : sentiers balisés, communauté, traces GPS publiques, publication
+discover.js           découvrir : sentiers balisés (OSM + IGN), grands classiques, communauté, traces GPS publiques, publication
 extras.js             navigation guidée, cartes hors ligne, partage, import GPX
 rides.js              enregistrement GPS de sorties, Mes créations, Historique
 reports.js            signalements (carte, guidage, historique)

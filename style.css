@@ -399,7 +399,10 @@ input[type=checkbox] { accent-color: var(--green); width: 18px; height: 18px; }
 .stages .day { flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #7b4bb7; color: #fff; font-weight: 700; font-size: 13px; }
 .pin.stage span { border-color: #7b4bb7; background: #f4eefc; }
 .pin.disc span { width: 26px; height: 26px; border-color: var(--accent); }
-.disc-seg button { font-size: 13px; padding: 8px 2px; }
+.disc-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+.disc-seg button { font-size: 12.5px; padding: 8px 2px; }
+@media (max-width: 400px) { .disc-seg { grid-template-columns: repeat(2, 1fr); } }
+.src-tag { display: inline-block; font-size: 10px; font-weight: 700; color: #fff; background: #b5651d; border-radius: 4px; padding: 1px 4px; margin-right: 6px; vertical-align: 1px; }
 #tab-discover .fseg { margin-bottom: 8px; }
 .disc-overlay { margin-top: 10px; }
 .disc-list li { min-height: 52px; }
