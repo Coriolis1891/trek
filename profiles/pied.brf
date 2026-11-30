@@ -1,0 +1,222 @@
+# "pied.brf" -- profil BRouter pour la course à pied, la randonnée et le trek (Sentiers à Pied)
+# Privilégie les sentiers, chemins et itinéraires balisés (GR, PR, sentiers locaux), évite les routes
+# fréquentées et les voies interdites aux piétons ; limite la difficulté des sentiers de montagne
+# (échelle SAC T1 à T6) selon le niveau choisi. Les réglages ci-dessous sont modifiés par l'application.
+
+---context:global
+
+assign turnInstructionMode 1
+assign turnInstructionCatchingRange 20
+assign turnInstructionRoundabouts true
+assign considerTurnRestrictions false
+assign add_beeline false
+assign pass1coefficient 3
+assign validForFoot true
+
+assign totalMass  = 80
+assign maxSpeed   = 6
+
+# --- Réglages modifiés par l'application
+assign activity 2              # 1 = course à pied, 2 = randonnée, 3 = trek (sac chargé)
+assign walker_level 2          # 1 = débutant (SAC T1-T2), 2 = confirmé (jusqu'à T3), 3 = expert (jusqu'à T5)
+assign avoid_level 2           # 1 = faible, 2 = moyen, 3 = fort (évitement des routes)
+assign avoid_asphalt false     # préférer la terre au bitume (trail)
+assign prefer_marked true      # privilégier les sentiers balisés (GR, PR…)
+assign avoid_hills false
+assign prefer_forests false
+assign prefer_rivers false
+assign shortest false          # rapproche le coût de la distance pure
+
+assign correctMisplacedViaPoints = false
+assign correctMisplacedViaPointsDistance = 400
+
+---context:way
+
+assign downhillcost   switch avoid_hills 60 switch equal walker_level 1 20 0
+assign downhillcutoff switch avoid_hills 3 switch equal walker_level 1 8 10
+assign uphillcost     switch avoid_hills 80 switch equal walker_level 1 20 0
+assign uphillcutoff   switch avoid_hills 3 switch equal walker_level 1 8 10
+
+assign turncost 0
+
+assign is_running   equal activity 1
+
+assign foot_ok    foot=yes|designated|permissive
+assign foot_no    foot=no|private|use_sidepath
+assign no_access  switch foot_ok false switch foot_no true access=no|private
+
+assign is_marked or route_hiking_iwn=yes or route_hiking_nwn=yes or route_hiking_rwn=yes
+                 or route_hiking_lwn=yes or route_hiking_=yes
+                 or route_foot_=yes or route_foot_nwn=yes or route_foot_rwn=yes route_foot_lwn=yes
+
+assign markedpenalty switch prefer_marked switch is_marked 1.0 1.3 1.0
+
+assign has_sidewalk sidewalk=left|right|both|yes
+
+# Pénalités de revêtement
+assign surfacepenalty
+    switch surface=asphalt|concrete|paved switch avoid_asphalt 1.35 1.0
+    switch surface=paving_stones|sett|cobblestone switch avoid_asphalt 1.3 1.05
+    switch surface=mud switch is_running 1.5 1.3
+    switch surface=sand 1.4
+    switch surface=rock|stone switch is_running 1.4 1.1
+    1.0
+
+# Difficulté des sentiers de montagne (échelle SAC) selon le niveau
+assign sacpenalty
+    switch sac_scale= 1.0
+    switch sac_scale=hiking|yes|T1-hiking 1.0
+    switch sac_scale=mountain_hiking switch equal walker_level 1 1.8 1.0
+    switch sac_scale=demanding_mountain_hiking switch equal walker_level 3 1.15 switch equal walker_level 2 1.7 10000
+    switch sac_scale=alpine_hiking switch equal walker_level 3 2.0 10000
+    switch sac_scale=demanding_alpine_hiking switch equal walker_level 3 5.0 10000
+    10000
+
+assign visibilitypenalty
+    switch trail_visibility=bad|horrible|no switch equal walker_level 3 1.5 switch equal walker_level 2 3.0 10.0
+    1.0
+
+assign smoothpenalty
+    switch smoothness=impassable 10000
+    switch smoothness=very_horrible|horrible switch equal walker_level 1 3.0 1.2
+    1.0
+
+# Coût des routes selon le niveau d'évitement (moins fort s'il y a un trottoir)
+assign roadmult multiply ( switch equal avoid_level 1 1.0 switch equal avoid_level 2 1.5 2.6 )
+                         ( switch has_sidewalk 0.7 1.0 )
+
+assign trackpenalty
+    switch tracktype=grade1 switch avoid_asphalt 1.25 1.05
+    1.0
+
+assign noriverpenalty
+    switch prefer_rivers
+        switch estimated_river_class=   1.8
+        switch estimated_river_class=1  1.7
+        switch estimated_river_class=2  1.35
+        switch estimated_river_class=3  1.15
+        switch estimated_river_class=4  1.08
+        1.0 1.0
+
+assign noforestpenalty
+    switch prefer_forests
+        switch estimated_forest_class=   1.8
+        switch estimated_forest_class=1  1.7
+        switch estimated_forest_class=2  1.6
+        switch estimated_forest_class=3  1.45
+        switch estimated_forest_class=4  1.3
+        switch estimated_forest_class=5  1.15
+        1.0 1.0
+
+assign noisepenalty
+    switch equal avoid_level 3
+        switch estimated_noise_class=   1.0
+        switch estimated_noise_class=1  1.1
+        switch estimated_noise_class=2  1.2
+        switch estimated_noise_class=3  1.4
+        switch estimated_noise_class=4  1.8
+        switch estimated_noise_class=5  2.2
+        2.6 1.0
+
+assign basecost
+    switch or highway=motorway|motorway_link motorroad=yes   10000
+    switch highway=trunk|trunk_link switch foot_ok 6.0 10000
+    switch route=ferry                                       5.0
+    switch highway=via_ferrata|corridor|elevator|platform|bus_stop|construction|proposed|raceway  10000
+    switch no_access                                         10000
+    switch highway=path|footway                              1.0
+    switch highway=track                                     trackpenalty
+    switch highway=steps                                     switch is_running 1.8 1.2
+    switch highway=bridleway                                 switch foot_no 10000 1.15
+    switch highway=pedestrian                                1.2
+    switch highway=cycleway                                  switch foot_ok 1.1 switch foot_no 10000 1.5
+    switch highway=living_street                             multiply roadmult 1.1
+    switch highway=service switch service= ( multiply roadmult 1.2 ) ( multiply roadmult 1.4 )
+    switch highway=unclassified|road                         multiply roadmult 1.4
+    switch highway=residential                               multiply roadmult 1.25
+    switch highway=tertiary|tertiary_link                    multiply roadmult 2.5
+    switch highway=secondary|secondary_link                  multiply roadmult 4.0
+    switch highway=primary|primary_link                      multiply roadmult 7.0
+    10000
+
+assign rawcost
+    switch greater basecost 9999 basecost
+    multiply basecost
+    multiply surfacepenalty
+    multiply sacpenalty
+    multiply visibilitypenalty
+    multiply smoothpenalty
+    multiply markedpenalty
+    multiply noriverpenalty
+    multiply noforestpenalty
+    noisepenalty
+
+assign costfactor
+    switch greater rawcost 9999 10000
+    switch shortest add 1 multiply 0.3 max 0 sub rawcost 1
+    rawcost
+
+assign initialcost
+    switch highway=primary|primary_link|secondary|secondary_link 200
+    switch highway=tertiary|tertiary_link 60
+    0
+
+# way priorities used for voice hint generation
+
+assign priorityclassifier =
+  if      ( highway=motorway                  ) then  30
+  else if ( highway=motorway_link             ) then  29
+  else if ( highway=trunk                     ) then  28
+  else if ( highway=trunk_link                ) then  27
+  else if ( highway=primary                   ) then  23
+  else if ( highway=primary_link              ) then  23
+  else if ( highway=secondary                 ) then  22
+  else if ( highway=secondary_link            ) then  22
+  else if ( highway=tertiary                  ) then  21
+  else if ( highway=tertiary_link             ) then  21
+  else if ( highway=residential|living_street ) then  15
+  else if ( highway=unclassified              ) then  8
+  else if ( highway=service                   ) then  8
+  else if ( highway=bridleway                 ) then  7
+  else if ( highway=track|road|path )
+       then if or surface=asphalt|paved|concrete|wood|metal tracktype=grade1 then 8 else 6
+  else if ( highway=cycleway|footway          ) then  6
+  else if ( highway=pedestrian|steps          ) then  2
+  else 0
+
+assign isbadoneway = false
+assign isgoodoneway = false
+assign isroundabout = junction=roundabout
+assign islinktype = highway=motorway_link|trunk_link|primary_link|secondary_link|tertiary_link
+assign isgoodforcars = if greater priorityclassifier 6 then true
+                  else if highway=residential|living_street|service then true
+                  else if ( and highway=track tracktype=grade1 ) then true
+                  else false
+
+assign classifiermask
+                      add multiply isgoodoneway   2
+                      add multiply isroundabout   4
+                      add multiply islinktype     8
+                          multiply isgoodforcars 16
+
+---context:node
+
+assign foot_ok   foot=yes|designated|permissive
+assign foot_no   foot=no|private
+
+# Barrières : presque toutes franchissables à pied
+assign barriercost
+    switch foot_ok 0
+    switch barrier= 0
+    switch barrier=wall|fence|ditch|hedge|jersey_barrier|guard_rail 1000000
+    switch barrier=stile|turnstile|kissing_gate|cattle_grid 10
+    switch barrier=gate|swing_gate|lift_gate|sliding_gate 5
+    0
+
+assign initialcost
+    add barriercost
+    switch foot_no 1000000
+    switch railway=level_crossing 60
+    switch highway=traffic_signals|crossing 20
+    switch ford=yes 40
+    0

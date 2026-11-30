@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d5c48">
+  <!-- Ne pas apparaître dans Google ni dans les autres moteurs de recherche -->
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="googlebot" content="noindex, nofollow">
+  <meta name="description" content="Course à pied, randonnée et trek : boucles en durée ou en distance, difficulté, durée estimée, étapes de trek, sentiers balisés connus et tracés partagés par la communauté.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Sentiers à Pied">
+  <title>Sentiers à Pied</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="map" aria-label="Carte"></div>
+  <div id="map3d" hidden aria-label="Vue 3D du guidage"></div>
+
+  <div class="fabs">
+    <button id="btnLocate" class="fab" title="Centrer sur ma position" aria-label="Ma position">◎</button>
+    <button id="btnFollow" class="fab" hidden aria-label="Suivi">🚶</button>
+    <button id="btnRecord" class="fab rec" title="Créer un trajet : enregistrer ma sortie au GPS" aria-label="Créer un trajet (enregistrement GPS)">⏺</button>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="offlineBadge" hidden>Hors connexion</div>
+
+  <section id="nav" hidden aria-live="polite">
+    <div class="nav-main">
+      <div id="navArrow">↑</div>
+      <div class="nav-txt"><div id="navDist">–</div><div id="navText"></div></div>
+    </div>
+    <div id="navOff" hidden>
+      <span>⚠️ Hors itinéraire <small id="navOffDist"></small></span>
+      <button id="navReroute">Recalculer</button>
+    </div>
+    <div class="nav-sub">
+      <span id="navRemain"></span>
+      <button id="nav3d" aria-label="Basculer entre vue 3D et 2D">2D</button>
+      <button id="navMute" aria-label="Couper ou activer la voix">🔊</button>
+      <button class="btn-pocket" aria-label="Mode poche : écran noir sans couper le GPS">🔒</button>
+      <button id="navStop">✕ Arrêter</button>
+    </div>
+  </section>
+  <button id="btnReport" class="fab report-fab" hidden title="Signaler un problème ici" aria-label="Signaler un problème">⚠️</button>
+
+  <!-- « Toujours là ? » quand on passe sur un signalement existant -->
+  <section id="stillThere" hidden role="alertdialog" aria-labelledby="stillText">
+    <div class="still-head"><span id="stillEmoji">⚠️</span><div><b id="stillText">Signalé ici</b><small id="stillInfo"></small></div></div>
+    <p class="still-q">Toujours là ?</p>
+    <div class="still-btns">
+      <button id="stillYes" class="yes">👍 Oui</button>
+      <button id="stillNo" class="no">✅ Non, plus là</button>
+    </div>
+    <div class="still-bar"><span id="stillTimer"></span></div>
+  </section>
+
+  <!-- Enregistrement GPS d'un trajet -->
+  <section id="recBar" hidden aria-live="polite">
+    <div class="rec-top"><span class="rec-dot"></span><b id="recTitle">Enregistrement</b></div>
+    <div class="rec-stats">
+      <div><b id="recDist">0 m</b><small>distance</small></div>
+      <div><b id="recTime">0:00</b><small>durée</small></div>
+      <div><b id="recSpeed">–</b><small>moyenne</small></div>
+    </div>
+    <div class="rec-btns">
+      <button id="recPause">⏸ Pause</button>
+      <button class="btn-pocket" title="Écran noir verrouillé pour mettre le téléphone dans la poche sans couper le GPS">🔒 Poche</button>
+      <button id="recStop" class="stop">⏹ Terminer</button>
+    </div>
+  </section>
+  <!-- Mode poche : écran noir, touchers ignorés, GPS actif -->
+  <div id="pocket" hidden role="dialog" aria-label="Mode poche">
+    <div class="pk-in">
+      <div class="pk-logo act-emoji">🥾</div>
+      <div id="pocketStats" class="pk-stats"></div>
+      <p>Enregistrement en cours.<br>Ne verrouillez pas le téléphone.</p>
+      <div class="pk-hold"><span></span>Maintenez appuyé pour déverrouiller</div>
+    </div>
+  </div>
+  <div id="busy" hidden><span class="spinner"></span><span id="busyText">Calcul…</span><button id="btnCancel" class="ghost">Annuler</button></div>
+
+  <section id="sheet" class="sheet" data-snap="half">
+    <div class="sheet-head" id="sheetHead">
+      <div class="grab" id="sheetGrab" role="button" aria-label="Agrandir ou réduire le panneau"><span></span></div>
+      <div class="mini" id="miniStats" hidden></div>
+      <nav class="tabs" role="tablist">
+        <button data-tab="route" class="active" role="tab"><span>🗺️</span>Itinéraire</button>
+        <button data-tab="discover" role="tab"><span>🌍</span>Découvrir</button>
+        <button data-tab="poi" role="tab"><span>⭐</span>Lieux</button>
+        <button data-tab="saved" role="tab"><span>📁</span>Mes parcours</button>
+      </nav>
+    </div>
+
+    <div class="tab" id="tab-route">
+      <!-- Résultat (affiché en premier une fois l'itinéraire calculé) -->
+      <div id="result" class="card" hidden>
+        <div class="result-head">
+          <span id="resTitle" class="res-title"></span>
+          <span id="resPrio" class="badge"></span>
+        </div>
+        <div id="dirtyNote" class="dirty" hidden>✏️ Réglages modifiés : appuyez sur « Recalculer » pour mettre à jour le tracé.</div>
+        <div id="diffBox" class="diff"></div>
+        <div class="stats">
+          <div><b id="stDist">–</b><small>distance</small></div>
+          <div><b id="stTime">–</b><small id="stTimeLbl">de marche</small></div>
+          <div><b id="stUp">–</b><small>dénivelé +</small></div>
+          <div><b id="stOff">–</b><small>sentiers</small></div>
+        </div>
+        <div class="surfbar" id="surfBar"></div>
+        <div class="legend">
+          <span><i class="c-off"></i>Sentiers &amp; chemins</span>
+          <span><i class="c-calm"></i>Petites routes</span>
+          <span><i class="c-road"></i>Routes</span>
+        </div>
+        <canvas id="elev" height="110" aria-label="Profil altimétrique"></canvas>
+        <div class="timing">
+          <label for="departAt">🕘 Départ à</label>
+          <input type="time" id="departAt" step="900">
+          <div id="timingInfo" class="timing-info"></div>
+        </div>
+        <div id="stagesBox" class="stages" hidden>
+          <div class="stages-head"><b>🏕️ Étapes du trek</b><button id="btnStageSleep" class="ghost">🛖 Où dormir ?</button></div>
+          <ol id="stagesList" class="list"></ol>
+        </div>
+        <details class="more roadbook" id="roadbook" hidden>
+          <summary>📋 Feuille de route <small id="roadbookCount"></small></summary>
+          <ol id="roadbookList" class="list rb"></ol>
+        </details>
+        <button id="btnNav" class="primary block">🧭 Démarrer le guidage</button>
+        <div class="tiles">
+          <button id="btnShare"><span>🔗</span>Partager</button>
+          <button id="btnOffline"><span>📥</span>Hors ligne</button>
+          <button id="btnSave"><span>💾</span>Enregistrer</button>
+          <button id="btnGpx"><span>⬇️</span>GPX</button>
+          <button id="btnPoiRoute"><span>✨</span>Lieux à voir</button>
+          <button id="btnPublish"><span>👥</span>Publier</button>
+        </div>
+        <p class="hint" id="routeNote"></p>
+      </div>
+
+      <button id="planToggle" class="plan-toggle" hidden aria-expanded="false">
+        <span id="planSummary"></span><span class="chev">Modifier ▾</span>
+      </button>
+
+      <!-- Préparation du parcours -->
+      <div id="planForm">
+        <div class="prio act-seg" id="activitySeg">
+          <button data-activity="course"><span>🏃</span>Course</button>
+          <button data-activity="rando"><span>🥾</span>Randonnée</button>
+          <button data-activity="trek"><span>🎒</span>Trek</button>
+        </div>
+
+        <div class="seg" id="modeSeg">
+          <button data-mode="ab" class="active">📍 A → B</button>
+          <button data-mode="loop">↻ Boucle</button>
+        </div>
+
+        <div class="wp-box">
+          <div class="wp field">
+            <span class="dot a">A</span>
+            <input id="inStart" autocomplete="off" enterkeyhint="search" placeholder="Départ : adresse, lieu…">
+            <button id="btnStartGps" class="icon" title="Utiliser ma position" aria-label="Utiliser ma position">◎</button>
+            <ul class="suggest" id="sugStart"></ul>
+          </div>
+          <div class="wp field" id="fieldEnd">
+            <span class="dot b">B</span>
+            <input id="inEnd" autocomplete="off" enterkeyhint="search" placeholder="Arrivée : adresse, lieu…">
+            <button id="btnSwap" class="icon" title="Inverser départ et arrivée" aria-label="Inverser">⇅</button>
+            <ul class="suggest" id="sugEnd"></ul>
+          </div>
+        </div>
+        <p class="hint">Ou touchez la carte pour placer un point.</p>
+
+        <div id="fieldLoop" hidden>
+          <div class="seg seg-sm" id="loopBySeg">
+            <button data-by="h">⏱ Par durée</button>
+            <button data-by="km">📏 Par distance</button>
+          </div>
+          <div class="field" id="fieldLoopH">
+            <label for="loopH"><span id="loopHLbl">Durée de marche</span> <output id="loopHOut" class="big-out">2 h</output></label>
+            <input type="range" id="loopH" min="0.5" max="10" step="0.25" value="2">
+            <p class="hint" id="loopHInfo"></p>
+          </div>
+          <div class="field" id="fieldLoopKm" hidden>
+            <label for="loopKm">Distance de la boucle <output id="loopKmOut" class="big-out">16 km</output></label>
+            <input type="range" id="loopKm" min="2" max="60" step="1" value="10">
+          </div>
+          <div class="field">
+            <label for="loopDir">Partir vers</label>
+            <select id="loopDir">
+              <option value="auto">🎲 Au hasard</option>
+              <option value="0">⬆️ Nord</option>
+              <option value="90">➡️ Est</option>
+              <option value="180">⬇️ Sud</option>
+              <option value="270">⬅️ Ouest</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="viaBox" hidden>
+          <label>Étapes</label>
+          <ol id="viaList" class="list"></ol>
+        </div>
+
+        <div class="field" id="fieldDayH" hidden>
+          <label for="dayH">Marche par jour <output id="dayHOut" class="big-out">6 h / jour</output></label>
+          <input type="range" id="dayH" min="3" max="10" step="0.5" value="6">
+          <p class="hint">Le parcours est découpé en étapes d'une journée, avec les refuges et campings à proximité.</p>
+        </div>
+
+        <label class="sec-label">Niveau</label>
+        <div class="prio" id="levelSeg">
+          <button data-level="1"><span>🌱</span>Débutant</button>
+          <button data-level="2"><span>🥾</span>Confirmé</button>
+          <button data-level="3"><span>🏔️</span>Expert</button>
+        </div>
+
+        <label class="sec-label">Rythme</label>
+        <div class="prio" id="paceSeg">
+          <button data-pace="cool"><span>🐢</span>Tranquille</button>
+          <button data-pace="normal"><span>🚶</span>Normal</button>
+          <button data-pace="fast"><span>⚡</span>Rapide</button>
+        </div>
+        <p class="hint" id="prioHint"></p>
+
+        <label class="sec-label">Éviter les routes</label>
+        <div class="seg seg3" id="avoidSeg">
+          <button data-avoid="1">Faible</button>
+          <button data-avoid="2">Moyen</button>
+          <button data-avoid="3">Fort</button>
+        </div>
+        <p class="hint" id="avoidHint"></p>
+
+        <details class="more" id="moreOpts">
+          <summary>Plus d'options <small id="moreSummary"></small></summary>
+          <label class="check"><input type="checkbox" id="marked" checked> Privilégier les sentiers balisés (GR, PR, sentiers locaux)</label>
+          <label class="check"><input type="checkbox" id="asphalt"> Éviter le bitume (trail : plus de terre, moins de route)</label>
+          <label class="check"><input type="checkbox" id="forest"> Privilégier forêts et bords de rivière</label>
+          <label class="check"><input type="checkbox" id="shortest"> Trajet le plus direct (moins de détours)</label>
+          <div class="field">
+            <label for="hills">Dénivelé</label>
+            <select id="hills">
+              <option value="any">Peu importe</option>
+              <option value="avoid">Éviter les côtes</option>
+            </select>
+          </div>
+        </details>
+      </div>
+      <p class="powered">Powered by <b>F.CHAZE</b></p>
+    </div>
+
+    <div class="tab" id="tab-discover" hidden>
+      <h3>Tracés à découvrir</h3>
+      <p class="hint">Sentiers balisés connus (GR, PR, parcours de trail…), parcours publiés par d'autres coureurs et randonneurs, et traces GPS publiques : dans la zone visible de la carte.</p>
+      <div class="seg seg3 disc-seg" id="discSeg">
+        <button data-src="known" class="active">🚩 Balisés</button>
+        <button data-src="community">👥 Communauté</button>
+        <button data-src="gps">🛰️ Traces GPS</button>
+      </div>
+      <div class="fseg" id="discAct" aria-label="Filtrer par activité">
+        <button data-f="all" class="active">Toutes</button>
+        <button data-f="course">🏃 Course</button>
+        <button data-f="rando">🥾 Rando</button>
+        <button data-f="trek">🎒 Trek</button>
+      </div>
+      <div class="fseg" id="discLen" aria-label="Filtrer par distance">
+        <button data-f="all" class="active">📏 Toutes</button>
+        <button data-f="s">&lt; 10 km</button>
+        <button data-f="m">10 – 25 km</button>
+        <button data-f="l">&gt; 25 km</button>
+      </div>
+      <button id="btnDiscover" class="primary block">🔍 Chercher dans cette zone</button>
+      <label class="check disc-overlay"><input type="checkbox" id="wmtOverlay"> Afficher tous les sentiers balisés sur la carte</label>
+      <p class="hint" id="discInfo"></p>
+      <ul id="discList" class="list disc-list"></ul>
+
+      <h3>Partager vos tracés</h3>
+      <p class="hint">Ouvrez un parcours (calculé, enregistré au GPS ou importé) puis « 👥 Publier » : après une rapide vérification, il apparaît pour tous dans « Communauté ». Il faut un compte GitHub (gratuit) pour publier ; consulter les parcours ne demande rien.</p>
+      <div class="field">
+        <label for="pseudo">Votre pseudo (affiché avec vos parcours)</label>
+        <input id="pseudo" maxlength="30" placeholder="Ex. : Marie_trail">
+      </div>
+      <p class="powered">Powered by <b>F.CHAZE</b></p>
+    </div>
+
+    <div class="tab" id="tab-poi" hidden>
+      <h3>Lieux utiles &amp; à voir</h3>
+      <p class="hint">Eau potable, refuges, campings, sommets, belles vues… autour de votre itinéraire, ou dans la zone visible de la carte.</p>
+      <div class="chips" id="poiCats"></div>
+      <div class="actions">
+        <button id="btnSuggest" class="primary">✨ Trouver des lieux</button>
+        <button id="btnClearSuggest" class="ghost">Masquer</button>
+      </div>
+      <p class="hint" id="suggestInfo"></p>
+      <ul id="suggList" class="list"></ul>
+
+      <h3>Mes signalements</h3>
+      <p class="hint">Problèmes signalés pendant vos sorties (bouton ⚠️) ou en touchant la carte. Ils restent affichés sur la carte et vous êtes prévenu à l'approche pendant le guidage. Les passages « ⛔ Interdit / privé » sont contournés par les itinéraires calculés ensuite.</p>
+      <ul id="reportList" class="list"></ul>
+
+      <h3>Mes points</h3>
+      <p class="hint">Touchez la carte puis « Nouveau point d'intérêt ».</p>
+      <ul id="myPoiList" class="list"></ul>
+      <div class="actions wrap">
+        <button id="btnExportPoi">Exporter</button>
+        <label class="button">Importer<input type="file" id="fileImportPoi" accept=".json,application/json" hidden></label>
+      </div>
+      <p class="powered">Powered by <b>F.CHAZE</b></p>
+    </div>
+
+    <div class="tab" id="tab-saved" hidden>
+      <div class="seg seg3 lib-seg" id="libSeg">
+        <button data-lib="saved" class="active">💾 Enregistrés <small id="cntSaved"></small></button>
+        <button data-lib="created">✏️ Créations <small id="cntCreated"></small></button>
+        <button data-lib="history">🕓 Historique <small id="cntHistory"></small></button>
+      </div>
+
+      <div id="lib-saved">
+        <div id="libFilters" class="filters" hidden>
+          <div class="fseg" id="filtDiff" aria-label="Filtrer par difficulté">
+            <button data-f="all">Toutes</button>
+            <button data-f="0"><i class="lvl d0"></i>Facile</button>
+            <button data-f="1"><i class="lvl d1"></i>Moyen</button>
+            <button data-f="2"><i class="lvl d2"></i>Difficile</button>
+            <button data-f="3"><i class="lvl d3"></i>Très diff.</button>
+          </div>
+          <div class="fseg" id="filtDur" aria-label="Filtrer par durée">
+            <button data-f="all">⏱ Toutes durées</button>
+            <button data-f="short">&lt; 2 h</button>
+            <button data-f="mid">2 – 4 h</button>
+            <button data-f="long">&gt; 4 h</button>
+          </div>
+        </div>
+        <ul id="savedList" class="list"></ul>
+        <div class="actions wrap">
+          <label class="button">📂 Importer un GPX<input type="file" id="fileImportGpx" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden></label>
+        </div>
+        <p class="hint">Pour partager un parcours avec un ami : ouvrez-le puis « 🔗 Partager ». Il reçoit un lien qui ouvre le même parcours (et vos points d'intérêt proches) dans l'application.</p>
+      </div>
+
+      <div id="lib-created" hidden>
+        <button id="btnRecordNew" class="primary block">⏺ Créer un trajet (enregistrer ma sortie)</button>
+        <p class="hint">Appuyez, partez courir ou marcher, puis « ⏹ Terminer » : votre tracé devient un parcours que vous pourrez refaire en guidage, partager, exporter ou publier pour la communauté.</p>
+        <ul id="createdList" class="list"></ul>
+      </div>
+
+      <div id="lib-history" hidden>
+        <p class="hint">Chaque sortie faite avec le guidage ou enregistrée est ajoutée ici automatiquement (les 40 dernières sont conservées).</p>
+        <ul id="historyList" class="list"></ul>
+      </div>
+
+      <h3>Cartes hors ligne</h3>
+      <ul id="packList" class="list"></ul>
+      <p class="hint" id="storageInfo"></p>
+      <p class="powered">Powered by <b>F.CHAZE</b></p>
+    </div>
+
+    <div class="sheet-foot" id="sheetFoot">
+      <button id="btnRoute" class="primary">Calculer l'itinéraire</button>
+      <button id="btnFootNav" class="primary" hidden>🧭 Démarrer le guidage</button>
+      <button id="btnOtherLoop" hidden title="Proposer une autre boucle">↻ Autre</button>
+      <button id="btnClear" class="icon ghost" title="Tout effacer" aria-label="Tout effacer">🗑</button>
+    </div>
+  </section>
+
+  <dialog id="poiDialog">
+    <form method="dialog" id="poiForm">
+      <h3 id="poiDialogTitle">Nouveau point d'intérêt</h3>
+      <label>Nom <input name="name" required maxlength="80" placeholder="Ex. : belle vue sur la vallée"></label>
+      <label>Catégorie <select name="cat" id="poiCatSelect"></select></label>
+      <label>Note <textarea name="note" rows="3" maxlength="500" placeholder="Ce qu'il y a à voir, conseils…"></textarea></label>
+      <div class="actions">
+        <button value="save" class="primary">Enregistrer</button>
+        <button value="cancel" formnovalidate class="ghost">Annuler</button>
+        <button value="delete" formnovalidate class="danger" id="poiDelete">Supprimer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <dialog id="shareDialog">
+    <form method="dialog">
+      <h3>👥 Parcours partagé</h3>
+      <p><b id="shareTitle"></b><br><span id="shareInfo" class="hint"></span></p>
+      <div class="actions">
+        <button value="open" class="primary">Ouvrir le parcours</button>
+        <button value="cancel" class="ghost">Ignorer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="native.js"></script>
+  <script src="app.js"></script>
+  <dialog id="recDialog">
+    <form method="dialog">
+      <h3>🏁 Trajet terminé</h3>
+      <div class="rec-stats in-dialog" id="recSummary"></div>
+      <label>Nom du trajet <input name="name" id="recName" maxlength="80"></label>
+      <div class="actions">
+        <button value="save" class="primary">Enregistrer dans Mes créations</button>
+        <button value="discard" class="danger" formnovalidate>Supprimer</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="recResume">
+    <form method="dialog">
+      <h3>⏺ Enregistrement interrompu</h3>
+      <p id="recResumeInfo" class="hint"></p>
+      <div class="actions wrap">
+        <button value="resume" class="primary">Reprendre</button>
+        <button value="finish">Terminer et enregistrer</button>
+        <button value="discard" class="danger">Supprimer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="extras.js"></script>
+  <dialog id="reportDialog">
+    <form method="dialog">
+      <h3>⚠️ Signaler un problème</h3>
+      <p class="hint" id="reportWhere"></p>
+      <div class="report-cats" id="reportCats"></div>
+      <label>Note (facultatif) <input id="reportNote" maxlength="200" placeholder="Ex. : arbre tombé, clôture électrique, échalier…"></label>
+      <div class="actions"><button value="cancel" class="ghost" formnovalidate>Annuler</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="publishDialog">
+    <form method="dialog" id="publishForm">
+      <h3>👥 Publier pour la communauté</h3>
+      <p class="hint" id="publishInfo"></p>
+      <label>Nom du parcours <input name="name" required maxlength="80"></label>
+      <label>Activité <select name="activity">
+        <option value="course">🏃 Course à pied</option>
+        <option value="rando">🥾 Randonnée</option>
+        <option value="trek">🎒 Trek</option>
+      </select></label>
+      <label>Description <textarea name="desc" rows="3" maxlength="400" placeholder="Terrain, points forts, eau, meilleure saison…"></textarea></label>
+      <label>Pseudo <input name="author" maxlength="30" placeholder="Anonyme"></label>
+      <p class="hint">Le tracé, son nom, la description et votre pseudo seront publics. Une page GitHub s'ouvre : appuyez sur « Submit new issue » pour envoyer.</p>
+      <div class="actions">
+        <button value="send" class="primary">Envoyer</button>
+        <button value="cancel" formnovalidate class="ghost">Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="rides.js"></script>
+  <script src="reports.js"></script>
+  <script src="discover.js"></script>
+</body>
+</html>

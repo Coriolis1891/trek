@@ -1,0 +1,56 @@
+# Publie les parcours proposés depuis l'application (bouton « 👥 Publier » → issue GitHub).
+# - message du propriétaire du dépôt (ou d'un collaborateur) : publié directement ;
+# - autre auteur : étiquette « à valider », puis publié quand le propriétaire ajoute l'étiquette « validé » ;
+# - étiquette « retiré » : le parcours est retiré de la liste.
+name: Parcours de la communauté
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: community-parcours
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: contains(github.event.issue.body, '```parcours')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Lire le parcours
+        id: add
+        run: node scripts/community-add.mjs
+
+      - name: Enregistrer dans community/parcours.json
+        if: steps.add.outputs.result == 'added' || steps.add.outputs.result == 'removed'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add community/parcours.json
+          git commit -m "Communauté : parcours de l'issue #${{ github.event.issue.number }} (${{ steps.add.outputs.result }})"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+
+      - name: Répondre
+        if: steps.add.outputs.result != 'none' && (steps.add.outputs.result != 'pending' || github.event.action == 'opened')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+          RESULT: ${{ steps.add.outputs.result }}
+        run: |
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file comment.md
+          if [ "$RESULT" = "pending" ]; then
+            gh label create "à valider" --repo "$GITHUB_REPOSITORY" --color FBCA04 --description "Parcours à vérifier avant publication" 2>/dev/null || true
+            gh label create "validé" --repo "$GITHUB_REPOSITORY" --color 0E8A16 --description "Parcours vérifié : à publier" 2>/dev/null || true
+            gh issue edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "à valider"
+          fi
+          if [ "$RESULT" = "added" ]; then gh issue close "$NUMBER" --repo "$GITHUB_REPOSITORY"; fi

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a8a69"/>
+      <stop offset="1" stop-color="#143f32"/>
+    </linearGradient>
+    <clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#r)">
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="380" cy="132" r="42" fill="#ffd27a"/>
+  <!-- Montagnes -->
+  <path d="M24 392 L178 176 L250 270 L320 160 L488 392 Z" fill="#d7efe3"/>
+  <path d="M178 176 L214 226 L196 220 L178 238 L160 222 L146 221 Z M320 160 L362 218 L342 212 L322 232 L302 214 L284 212 Z" fill="#ffffff"/>
+  <path d="M24 392 L178 176 L250 270 L320 160 L488 392" fill="none" stroke="#0f3328" stroke-opacity=".15" stroke-width="6" stroke-linejoin="round"/>
+  <rect x="0" y="380" width="512" height="132" fill="#174c3c"/>
+  <!-- Sentier -->
+  <path d="M120 512 C 150 450, 330 450, 280 400 S 200 330, 300 260 S 330 200, 320 170" fill="none" stroke="#e0662b" stroke-width="22" stroke-linecap="round" stroke-dasharray="30 26"/>
+  </g>
+</svg>
